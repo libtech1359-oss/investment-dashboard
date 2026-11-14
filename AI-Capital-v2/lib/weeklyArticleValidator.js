@@ -320,4 +320,24 @@ function validateWeeklyArticle(note, facts, opts = {}) {
   return { ok: warnings.length === 0, warnings };
 }
 
-module.exports = { validateWeeklyArticle, extractCircledSection, NO_WINNER_TEXT, NO_DEBATE_TEXT, NO_GROWTH_TEXT };
+/**
+ * Rule W16 の機械救済: 根拠（bigEventCandidates）の近傍にない「最重要」「今週最大」を
+ * 事実を含意しない語（「重要」「今週の大きな」）に置き換える。根拠がある箇所は触らない。
+ * 週刊は再生成ループが無く、LLMの癖（「今週の最重要ポイント」）1件で公開停止になっていた（2026-11-14）。
+ * 「過去最高」等の数値主張は機械的に弱められないため対象外（Validatorがそのまま検出する）。
+ * @returns {{ note: string, changed: boolean }}
+ */
+function softenUngroundedSuperlatives(note, facts) {
+  const groundingKeywords = (facts?.bigEventCandidates || [])
+    .flatMap(c => [c.date, ...((c.description || '').match(/[一-龠ぁ-んァ-ヶA-Za-z0-9&]+/g) || [])])
+    .filter(Boolean);
+  const REPLACE = { '最重要': '重要', '今週最大': '今週の大きな' };
+  const out = note.replace(/(今週最大|最重要)/g, (m, _g, idx) => {
+    const ctx = note.slice(Math.max(0, idx - 40), idx + 120);
+    const grounded = groundingKeywords.some(kw => kw.length >= 3 && ctx.includes(kw));
+    return grounded ? m : REPLACE[m];
+  });
+  return { note: out, changed: out !== note };
+}
+
+module.exports = { softenUngroundedSuperlatives, validateWeeklyArticle, extractCircledSection, NO_WINNER_TEXT, NO_DEBATE_TEXT, NO_GROWTH_TEXT };

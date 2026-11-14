@@ -51,7 +51,7 @@ const readerFeedback = require('../lib/readerFeedback');
 const capitalEvents  = require('../lib/capitalEvents');
 const weeklyFacts    = require('../lib/weeklyFacts');
 const { cleanupWeeklyForNote } = require('../lib/weeklyAutoFix');
-const { validateWeeklyArticle, NO_WINNER_TEXT, NO_DEBATE_TEXT, NO_GROWTH_TEXT } = require('../lib/weeklyArticleValidator');
+const { validateWeeklyArticle, softenUngroundedSuperlatives, NO_WINNER_TEXT, NO_DEBATE_TEXT, NO_GROWTH_TEXT } = require('../lib/weeklyArticleValidator');
 const { scoreWeeklyArticle, PUBLISH_SCORE_THRESHOLD_WEEKLY } = require('../lib/weeklyQualityScorer');
 
 // ── 定数 ─────────────────────────────────────────────────────
@@ -890,6 +890,13 @@ async function publishWeekly(startDate, endDate) {
 
   // ── 機械クリーンアップ（Markdown/引用記号除去。週刊専用） ────────────
   let cleaned = cleanupWeeklyForNote(draftNote).note;
+  {
+    const soft = softenUngroundedSuperlatives(cleaned, facts);
+    if (soft.changed) {
+      cleaned = soft.note;
+      console.log('[weekly] 根拠のない最上級表現（最重要/今週最大）を機械的に弱めました（Rule W16対策）');
+    }
+  }
   if (!cleaned.includes('▼HISTORY▼')) {
     console.warn('[weekly] ▼HISTORY▼ が本文に存在しないため末尾に保険挿入します');
     cleaned += '\n\n▼HISTORY▼\n';
