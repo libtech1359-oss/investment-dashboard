@@ -858,7 +858,23 @@ function validateArticle({ note, pf, candidates, decisions, recs, articleNum, da
       // NEGATIVE_EVAL_RE / BRIDGE_RE は decisionIntegrity.js と共有（Step4発注前チェックと
       // 同じ判定基準を使うため。2026-09-29に「考慮しつつ」追加はそちら側で行った）。
       const negMatch = gaiBody33.match(NEGATIVE_EVAL_RE);
-      if (negMatch && POSITIVE_LABEL_RE.test(gaiBody33) && !CAUTIOUS_LABEL_RE.test(gaiBody33) && !BRIDGE_RE.test(gaiBody33)) {
+      // 否定された部署の提案が、審査部の支持する結論と実際にぶつかるときだけ矛盾とみなす
+      // （2026-11-15: 別銘柄への批判・待機判断への批判・金額への批判まで橋渡し語なしで誤検出し、
+      //  LLM再生成6回でも解消せず公開停止していた。失敗ログ fail_articles.jsonl の5件を分析）。
+      //  - 金額への批判は銘柄支持と両立する
+      //  - 待機・見送り提案への批判は買い支持と両立する
+      //  - 買い提案でも最終採用銘柄と別なら両立する
+      //  - 部署/recsが特定できない場合は従来どおり警告する（安全側）
+      const NEG_NAME_TO_DEPT = { '神谷': 'マーケット分析部', '黒崎': 'リスク管理部', 'アオイ': 'ポートフォリオ管理部', '橘': 'ポートフォリオ管理部' };
+      const negConflictsWithFinal = m => {
+        if (/(金額|額)/.test(m[0])) return false;
+        const rec = (recs ?? []).find(r => r.department === NEG_NAME_TO_DEPT[m[1]]);
+        if (!rec) return true;
+        const type = (rec.recommendation_type || rec.action || '').toUpperCase();
+        if (!['BUY', 'ACCUMULATE'].includes(type)) return false;
+        return !!rec.asset_name && rec.asset_name !== 'なし' && matchesFinalAsset(rec.asset_name);
+      };
+      if (negMatch && negConflictsWithFinal(negMatch) && POSITIVE_LABEL_RE.test(gaiBody33) && !CAUTIOUS_LABEL_RE.test(gaiBody33) && !BRIDGE_RE.test(gaiBody33)) {
         warnings.push(warn(33, '審査部が特定部署の主張を否定的に評価しながら、その評価と結論（支持／推奨）の間に理由の橋渡しがありません',
           ['検出した否定評価', [negMatch[0]]],
           ['審査部要約',       [gaiBody33.slice(0, 200)]],

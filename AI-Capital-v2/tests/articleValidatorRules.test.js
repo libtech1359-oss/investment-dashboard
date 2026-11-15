@@ -77,6 +77,62 @@ test('Rule33: 「ただし」等の橋渡しがあれば検出しない', () => 
   assert.ok(!hasRule(result.warnings, 33), 'Rule33警告は検出されないべき');
 });
 
+// ── Rule33: 否定された部署の提案が結論とぶつかるときだけ警告する（2026-11-15） ────────
+// 失敗ログ fail_articles.jsonl の誤検出パターン（別銘柄への批判・待機判断への批判・金額への批判）を再現。
+function rule33Note(summary) {
+  return (
+    '🧐 審査部（鬼塚ガイ）\n判断：観測ポジション構築推奨\n信頼度：75%\n要約：' + summary + '\n' +
+    '推奨：\nS&P500 ¥300,000\n\n⚖️ 最終判断\n本文\n'
+  );
+}
+function rule33Run(summary, recs, finalAsset) {
+  return validateArticle({
+    note: rule33Note(summary), pf: null, candidates: [],
+    decisions: [{ final_signal: 'ACCUMULATE', target_asset: finalAsset }],
+    recs, articleNum: 'AC-TEST-0033', date: '2026-11-15',
+  });
+}
+
+test('Rule33: 別銘柄の提案への批判は、別の銘柄を推していれば矛盾とみなさない（8/14・9/29の型）', () => {
+  const recs = [{ department: 'マーケット分析部', recommendation_type: 'ACCUMULATE', asset_name: 'FANG+' }];
+  const r = rule33Run('神谷のFANG+への期待は根拠不足であり、市場環境を過度に織り込んでいます。総合的にS&P500の積み増しが合理的です。', recs, 'S&P500');
+  assert.ok(!hasRule(r.warnings, 33), '別銘柄を推しているので警告しない');
+});
+
+test('Rule33: 待機判断への批判は、買いを推していれば矛盾とみなさない（9/8の型）', () => {
+  const recs = [{ department: 'ポートフォリオ管理部', recommendation_type: 'WAIT', asset_name: 'なし' }];
+  const r = rule33Run('アオイの待機判断は過小評価です。S&P500の積み増しを支持します。', recs, 'S&P500');
+  assert.ok(!hasRule(r.warnings, 33), '待機への批判は買い支持と両立するので警告しない');
+});
+
+test('Rule33: 金額案への批判は銘柄支持と両立するので警告しない（9/3の型）', () => {
+  const recs = [{ department: 'ポートフォリオ管理部', recommendation_type: 'ACCUMULATE', asset_name: 'S&P500' }];
+  const r = rule33Run('アオイの金額案は算出根拠不足です。S&P500の観測買いを支持します。', recs, 'S&P500');
+  assert.ok(!hasRule(r.warnings, 33), '金額への批判なので警告しない');
+});
+
+test('Rule33: 批判した部署の提案と同じ銘柄を橋渡しなく推していれば、従来どおり検出する', () => {
+  const recs = [{ department: 'マーケット分析部', recommendation_type: 'ACCUMULATE', asset_name: 'FANG+' }];
+  const r = rule33Run('神谷のFANG+への期待は根拠不足です。FANG+の積み増しを支持します。', recs, 'FANG+');
+  assert.ok(hasRule(r.warnings, 33), '本物の矛盾は検出されるべき');
+});
+
+test('Rule33: 批判した部署の提案が最終採用銘柄の別名（フルネーム）でも同一銘柄として検出する', () => {
+  const recs = [{ department: 'マーケット分析部', recommendation_type: 'ACCUMULATE', asset_name: 'eMAXIS Slim 米国株式（S&P500）' }];
+  const r = validateArticle({
+    note: rule33Note('神谷の主張は根拠不足です。S&P500の積み増しを支持します。'), pf: null,
+    candidates: [{ asset_name: 'S&P500', full_name: 'eMAXIS Slim 米国株式（S&P500）' }],
+    decisions: [{ final_signal: 'ACCUMULATE', target_asset: 'S&P500' }],
+    recs, articleNum: 'AC-TEST-0034', date: '2026-11-15',
+  });
+  assert.ok(hasRule(r.warnings, 33), '別名でも同一銘柄なら検出する（双方向照合）');
+});
+
+test('Rule33: recsが空・部署不明のときは従来どおり検出する（安全側）', () => {
+  const r = rule33Run('神谷のFANG+への期待は根拠不足です。S&P500の積み増しを支持します。', [], 'S&P500');
+  assert.ok(hasRule(r.warnings, 33), '判定材料がなければ従来どおり警告する');
+});
+
 // ── Rule39: 部署要約が「自分の推奨とは別の資産」を提案として書いていないか ─────────
 // 2026-08-25の実インシデント: 部署推奨はフルネーム（ニッセイNASDAQ100インデックスファンド）で
 // 保存される一方 candidate_assets.asset_name は短名（NASDAQ100）のため、単純な !== 比較だと
