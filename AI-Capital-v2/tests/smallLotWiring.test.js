@@ -94,8 +94,8 @@ test('SLW-1 現金15%・F&G28・他2票買い＋アオイ買い → ACCUMULATE �
   assert.doesNotMatch(d.reason, /現金フロアにより/, '途中経過のフロア額ではなく最終額の説明に一本化されているはず');
 });
 
-// ── アオイの買い票が条件未達でWAIT扱い（F&G>30）→ 2対2のため従来のタイブレーク（現金比率50%未満でWAIT）──
-test('SLW-2 F&G=45でアオイの買い票が無効 → 2対2は既存タイブレークに委ね、WAIT（理由はタイブレークのまま）', async () => {
+// ── アオイの買い票が条件未達でWAIT扱い（F&G>30）→ 2対2のためタイブレーク。小口帯(現金15%)は現金条件が免除される（案B）──
+test('SLW-2 F&G=45でアオイの買い票が無効 → 2対2はタイブレークに委ね、小口帯のため現金条件免除でACCUMULATE・小口キャップ内', async () => {
   const get = install({
     cashRatio: 15, fg: 45,
     votes: [vote(MKT, 'ACCUMULATE'), vote(RISK, 'ACCUMULATE'), vote(AUD, 'WAIT'), vote(AOI, 'ACCUMULATE')],
@@ -103,15 +103,15 @@ test('SLW-2 F&G=45でアオイの買い票が無効 → 2対2は既存タイブ�
   });
   await agg.run('2026-11-09');
   const d = get();
-  assert.equal(d.final_signal, 'WAIT');
-  assert.equal(d.amount, '');
+  assert.equal(d.final_signal, 'ACCUMULATE');
+  assert.ok(parseInt(d.amount, 10) > 0 && parseInt(d.amount, 10) <= 30000, `小口キャップ内: ${d.amount}`);
   assert.match(d.reason, /タイブレーク/);
 });
 
 // ── アオイの買い票を無効にしたことで結果が変わった場合は、その理由を残す ──
-test('SLW-3 他の買い票が1票のみでアオイの買い票が無効 → WAIT、理由に小口買付条件を明記', async () => {
+test('SLW-3 F&G=35(>30)でアオイの買い票が無効 → 買い1票対WAIT3でWAIT、理由に小口買付条件を明記', async () => {
   const get = install({
-    cashRatio: 15, fg: 28,
+    cashRatio: 15, fg: 35,
     votes: [vote(MKT, 'ACCUMULATE'), vote(RISK, 'WAIT'), vote(AUD, 'WAIT'), vote(AOI, 'ACCUMULATE')],
     recs:  [rec(MKT), rec(AOI)],
   });
@@ -235,10 +235,23 @@ test('SLW-12 部署票が弱い日（買い1票のみ）は小口でも買わな
   assert.equal(d.amount, '');
 });
 
-// ── 2対2の同票は既存のタイブレーク（現金比率50%以上が条件）を維持 ──
-test('SLW-13 アオイが条件を満たさず2対2になった日: 従来のタイブレークが評価され、現金15%ではWAIT', async () => {
+// ── 2対2の同票: 小口帯(現金 下限〜20%)は現金比率条件を免除（案B 2026-11-20）。下限以下は従来どおりWAIT ──
+test('SLW-13 2対2の同票・現金15%（小口帯）→ タイブレークの現金条件を免除しACCUMULATE（小口キャップ内）', async () => {
   const get = install({
     cashRatio: 15, fg: 28,
+    votes: [vote(MKT, 'ACCUMULATE'), vote(RISK, 'WAIT'), vote(AUD, 'ACCUMULATE'), vote(AOI, 'WAIT')],
+    recs:  [rec(MKT), rec(AUD)],
+  });
+  await agg.run('2026-11-09');
+  const d = get();
+  assert.equal(d.final_signal, 'ACCUMULATE');
+  assert.ok(parseInt(d.amount, 10) > 0 && parseInt(d.amount, 10) <= 30000, `小口キャップ内: ${d.amount}`);
+  assert.match(d.reason, /タイブレーク/);
+});
+
+test('SLW-13b 2対2の同票・現金8%（下限10%以下）→ 免除されずWAIT', async () => {
+  const get = install({
+    cashRatio: 8, fg: 28,
     votes: [vote(MKT, 'ACCUMULATE'), vote(RISK, 'WAIT'), vote(AUD, 'ACCUMULATE'), vote(AOI, 'WAIT')],
     recs:  [rec(MKT), rec(AUD)],
   });

@@ -56,7 +56,7 @@ const SMALL_LOT_STRONG_AMOUNT     = num(process.env.SMALL_LOT_STRONG_AMOUNT, 300
 const SMALL_LOT_CRASH_BAND_AMOUNT = num(process.env.SMALL_LOT_CRASH_BAND_AMOUNT, 10000); // 暴落時の下限帯(5〜10%)は固定
 // ポートフォリオ管理部（アオイ）の買い票を有効にする条件（現金比率が下限〜SOFTの間のみ）
 const SMALL_LOT_AOI_MAX_FEAR_GREED  = num(process.env.SMALL_LOT_AOI_MAX_FEAR_GREED, 30);  // Fear&Greed これ以下
-const SMALL_LOT_AOI_MIN_OTHER_BUYS  = num(process.env.SMALL_LOT_AOI_MIN_OTHER_BUYS, 2);   // 他3部署の買い票 これ以上
+const SMALL_LOT_AOI_MIN_OTHER_BUYS  = num(process.env.SMALL_LOT_AOI_MIN_OTHER_BUYS, 1);   // 他3部署の買い票 これ以上（2026-11-20 案A: 2→1）
 // 強根拠の条件（両方満たすとき）。Rule Engineスコアは candidate_assets.score の 0〜100 スケールで、
 // 既存の TIEBREAK_MIN_RULE_SCORE(0.70) とは別物（スケール不整合は別件。流用しない）。
 const SMALL_LOT_STRONG_MIN_VOTE_SCORE = num(process.env.SMALL_LOT_STRONG_MIN_VOTE_SCORE, 0.75); // 実効の部署スコア
@@ -142,7 +142,7 @@ function resolveBuyBudget({ cashRatioPct, cashJpy = Infinity, baseAmount, crashS
  *
  *   cashRatioPct 数値化不可 / SOFT(20%)以上      -> そのまま（従来ルール）
  *   cashRatioPct <= 下限（通常10% / 暴落5%）     -> WAIT（原則WAIT。現金フロアでも買付ゼロ）
- *   下限 < cashRatioPct < SOFT                    -> Fear&Greed <= 30 かつ 他3部署の買い票 >= 2 のときだけ有効。
+ *   下限 < cashRatioPct < SOFT                    -> Fear&Greed <= 30 かつ 他3部署の買い票 >= 1 のときだけ有効。
  *                                                    満たさなければ WAIT 扱い（票の置換のみ。元データは変更しない）
  *
  * @param {object} args
