@@ -109,9 +109,9 @@ test('SLW-2 F&G=45でアオイの買い票が無効 → 2対2はタイブレー�
 });
 
 // ── アオイの買い票を無効にしたことで結果が変わった場合は、その理由を残す ──
-test('SLW-3 F&G=35(>30)でアオイの買い票が無効 → 買い1票対WAIT3でWAIT、理由に小口買付条件を明記', async () => {
+test('SLW-3 F&G=45(>40)でアオイの買い票が無効 → 買い1票対WAIT3でWAIT、理由に小口買付条件を明記', async () => {
   const get = install({
-    cashRatio: 15, fg: 35,
+    cashRatio: 15, fg: 45,
     votes: [vote(MKT, 'ACCUMULATE'), vote(RISK, 'WAIT'), vote(AUD, 'WAIT'), vote(AOI, 'ACCUMULATE')],
     recs:  [rec(MKT), rec(AOI)],
   });

@@ -6,7 +6,7 @@
  *
  * 既定値前提: SOFT=20 / HARD=10 / CRASH=5 / MIN_ORDER_AMOUNT=1000
  *   小口: 通常¥10,000 / 強根拠¥30,000 / 暴落時の下限帯(5〜10%)¥10,000固定
- *   アオイの買い票: F&G<=30 かつ 他3部署の買い票>=1（2026-11-20 案Aで2→1）（現金比率 下限〜20% の間のみ）
+ *   アオイの買い票: F&G<=40（2026-11-20 30→40） かつ 他3部署の買い票>=1（2026-11-20 案Aで2→1）（現金比率 下限〜20% の間のみ）
  *   強根拠: 実効スコア>=0.75 かつ 採用銘柄のRule Engineスコア(0-100)>=20
  */
 
@@ -24,14 +24,14 @@ test('SL-V1 現金比率20%以上 → 従来ルール（買い票はそのまま
   assert.equal(r.downgraded, false);
 });
 
-test('SL-V2 現金15% F&G=30（境界・以下）かつ他2票 → 買い票有効', () => {
-  const r = vote({ fearGreed: 30 });
+test('SL-V2 現金15% F&G=40（境界・以下）かつ他2票 → 買い票有効', () => {
+  const r = vote({ fearGreed: 40 });
   assert.equal(r.signal, 'ACCUMULATE');
   assert.equal(r.downgraded, false);
 });
 
-test('SL-V3 現金15% F&G=31 → WAIT扱い', () => {
-  const r = vote({ fearGreed: 31 });
+test('SL-V3 現金15% F&G=41 → WAIT扱い', () => {
+  const r = vote({ fearGreed: 41 });
   assert.equal(r.signal, 'WAIT');
   assert.equal(r.downgraded, true);
   assert.match(r.note, /小口買付条件/);
@@ -191,7 +191,7 @@ test('SL-C 設定値が確定仕様どおり', () => {
   assert.equal(cf.SMALL_LOT_NORMAL_AMOUNT, 10000);
   assert.equal(cf.SMALL_LOT_STRONG_AMOUNT, 30000);
   assert.equal(cf.SMALL_LOT_CRASH_BAND_AMOUNT, 10000);
-  assert.equal(cf.SMALL_LOT_AOI_MAX_FEAR_GREED, 30);
+  assert.equal(cf.SMALL_LOT_AOI_MAX_FEAR_GREED, 40);
   assert.equal(cf.SMALL_LOT_AOI_MIN_OTHER_BUYS, 1);
   assert.equal(cf.SMALL_LOT_STRONG_MIN_VOTE_SCORE, 0.75);
   assert.equal(cf.SMALL_LOT_STRONG_MIN_RULE_SCORE, 20);
