@@ -292,7 +292,15 @@ async function evaluateSecretaryTieBreak(date, votes) {
 
   const meetsFg   = fg <= W.TIEBREAK_MAX_FEAR_GREED;
   const meetsRule = ruleScore !== null && ruleScore >= W.TIEBREAK_MIN_RULE_SCORE;
-  const meetsCash = cashRatio >= W.TIEBREAK_MIN_CASH_RATIO_PCT;
+  // 小口買付帯（現金比率 下限〜20%）では現金比率条件を免除する（2026-11-20）。
+  // 通常条件(50%以上)のままだと、現金が20%を割る間は2対2同票が必ずWAITになり、
+  // 買付ライン(スコア0.5)に乗っていても小口買付が一度も実行されなかったため。
+  // 下限以下は免除しない。金額は後段の小口キャップ/現金フロアで制限される。
+  const smallLotBand = cashFloor.isSmallLotBand({
+    cashRatioPct: cashRatio,
+    crashSignal:  cashFloor.isCrashSignal({ fearGreed: fg, nasdaqChangePct: nasdaq }),
+  });
+  const meetsCash = cashRatio >= W.TIEBREAK_MIN_CASH_RATIO_PCT || smallLotBand;
   const ok        = meetsFg && meetsRule && meetsCash;
 
   const decision = ok ? 'ACCUMULATE' : 'WAIT';
@@ -300,7 +308,7 @@ async function evaluateSecretaryTieBreak(date, votes) {
   console.log('Reason');
   console.log(`Fear & Greed : ${fg}`);
   console.log(`Rule Score : ${ruleScore !== null ? ruleScore.toFixed(2) : 'N/A'}`);
-  console.log(`Cash Ratio : ${cashRatio.toFixed(1)}%`);
+  console.log(`Cash Ratio : ${cashRatio.toFixed(1)}%${smallLotBand && cashRatio < W.TIEBREAK_MIN_CASH_RATIO_PCT ? '（小口買付帯のため現金比率条件を免除）' : ''}`);
   if (!ok) {
     const unmet = [];
     if (!meetsFg)   unmet.push(`Fear&Greed${fg}が上限${W.TIEBREAK_MAX_FEAR_GREED}超`);

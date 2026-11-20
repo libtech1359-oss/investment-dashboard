@@ -252,6 +252,20 @@ function resolveSmallLotAmount({ cashRatioPct, cashJpy = Infinity, amount, crash
  * 部署の推薦額が後段の現金フロア/小口キャップと大きく食い違わないようにするための参考情報で、
  * シグナル（買う/買わない）の判断基準には一切影響させない。
  */
+/**
+ * 現金比率が「小口買付帯」（下限 < 現金比率 < SOFT(20%)）にあるか（純粋関数）。
+ * 秘書室長タイブレークの現金比率条件（通常50%以上）を、この帯では免除するために使う。
+ * 下限以下（通常10%／暴落5%）は帯に含めない＝従来どおり買付不可。
+ * 免除しても金額は小口キャップ（通常¥10,000／強根拠¥30,000）と現金フロアで別途制限される。
+ * 数値化できない場合は false（既存挙動＝条件を課す側に倒す）。
+ */
+function isSmallLotBand({ cashRatioPct, crashSignal = false, cfg = module.exports }) {
+  const cr = pf(cashRatioPct);
+  if (!Number.isFinite(cr)) return false;
+  const floorPct = crashSignal ? cfg.CASH_FLOOR_CRASH_PCT : cfg.CASH_FLOOR_HARD_PCT;
+  return cr > floorPct && cr < cfg.CASH_FLOOR_SOFT_PCT;
+}
+
 function smallLotAmountHint(cashRatioPct, cfg = module.exports) {
   const cr = Number(cashRatioPct);
   if (cashRatioPct === '' || cashRatioPct == null || !Number.isFinite(cr)) return '';
@@ -262,6 +276,7 @@ function smallLotAmountHint(cashRatioPct, cfg = module.exports) {
 }
 
 module.exports = {
+  isSmallLotBand,
   smallLotAmountHint,
   SMALL_LOT_NORMAL_AMOUNT,
   SMALL_LOT_STRONG_AMOUNT,
