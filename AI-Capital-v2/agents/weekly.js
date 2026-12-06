@@ -364,6 +364,9 @@ function buildActionHistory(data) {
     ...rows,
     '',
     `総投資額：¥${facts.totalInvested.toLocaleString()}`,
+    ...((facts.heldDecisions && facts.heldDecisions.length)
+      ? [`※注意：総投資額は「発注を記録した金額」の合計で、約定済みの金額ではありません。${facts.heldDecisions.map(h => `${h.date}の${h.asset ? h.asset + '買付' : '買付'}判断（¥${h.amount.toLocaleString()}）`).join('、')}は審査上の確認待ちで発注保留となったため、総投資額に含めていません。`]
+      : []),
     `投資回数：${facts.investCount}回（うちACCUMULATE ${facts.accumulateCount}回）/ ${period.days}営業日`,
     `WAIT回数：${facts.waitCount}回`,
   ].join('\n');

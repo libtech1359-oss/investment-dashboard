@@ -372,7 +372,14 @@ function buildWeeklyFacts(opts) {
   const totalFromDecisions = decisions
     .filter(d => BUY_SIGNALS.includes((d.final_signal || '').toUpperCase()))
     .reduce((s, d) => s + parseInt(d.amount || 0, 10), 0);
-  const investedAmountConsistent = Math.abs(totalInvested - totalFromDecisions) < 1000;
+  // 買い判断があるのに同日の買付注文が無い日 = 発注保留（Step 3.6 等）。人間確認待ちで未発注のため
+  // 総投資額には含めず、記事に注意書きを出す。保留分を足して一致するなら「説明可能な乖離」として整合扱い。
+  const orderDates = new Set(buyOrders.map(o => o.date));
+  const heldDecisions = decisions
+    .filter(d => BUY_SIGNALS.includes((d.final_signal || '').toUpperCase()) && !orderDates.has(d.date))
+    .map(d => ({ date: d.date, asset: d.target_asset || d.final_asset || '', amount: parseInt(d.amount || 0, 10) }));
+  const heldAmount = heldDecisions.reduce((s, h) => s + h.amount, 0);
+  const investedAmountConsistent = Math.abs(totalInvested + heldAmount - totalFromDecisions) < 1000;
 
   // ── 市場データ平均値（丸めルール統一） ──────────────────────────
   const marketStats = {
@@ -464,6 +471,7 @@ function buildWeeklyFacts(opts) {
     waitCount,
     totalInvested,
     investedAmountConsistent,
+    heldDecisions,
     assetOrderCounts,
     marketStats,
     recs,
